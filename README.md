@@ -57,5 +57,7 @@ Pages, cities and feeds are set in `teletext/config.py`.
 
 ## License
 
-The code is available under the [MIT License](LICENSE). It does not cover the
+The code is available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE): it may be used, changed and
+shared for noncommercial purposes only. The license does not cover the
 headlines, summaries and forecasts, which belong to their sources.
