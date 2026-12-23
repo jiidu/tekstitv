@@ -142,6 +142,15 @@ class BuildTest(unittest.TestCase):
         self.assertFalse(self.build(return_value=make_headlines(1)))
         self.assertIn("ei saatu", (self.output / "400.html").read_text("utf-8"))
 
+    def test_site_has_title_and_favicon(self):
+        self.build(return_value=make_headlines(1))
+        index = (self.output / "index.html").read_text("utf-8")
+        page = (self.output / "110.html").read_text("utf-8")
+        self.assertIn("<title>TEKSTI-TV</title>", index)
+        self.assertIn("<title>TEKSTI-TV 110 Pääuutiset</title>", page)
+        self.assertIn('href="favicon.png"', index)
+        self.assertTrue((self.output / "favicon.png").exists())
+
     def test_failure_keeps_the_previous_pages(self):
         self.build(return_value=make_headlines(HEADLINES_PER_PAGE + 1))
         self.build(side_effect=SourceError("down"))

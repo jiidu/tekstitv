@@ -16,6 +16,9 @@ from teletext.config import (
 from teletext.sources import DayForecast, Headline
 
 Section = NewsSection | WeatherSection
+# A PNG, because feature phone browsers may not support SVG icons.
+FAVICON = "favicon.png"
+
 # Page number -> HTML document.
 Pages = dict[int, str]
 
@@ -165,13 +168,17 @@ def _document(
     number: int, title: str, body: list[str], navigation: str, updated: datetime
 ) -> str:
     timestamp = f"{updated.day}.{updated.month}. klo {updated:%H.%M}"
+    window_title = SITE_NAME
+    if number != INDEX_PAGE:
+        window_title += f" {number} {title}"
     lines = [
         "<!DOCTYPE html>",
         '<html lang="fi">',
         "<head>",
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width">',
-        f"<title>{number} {escape(title)}</title>",
+        f"<title>{escape(window_title)}</title>",
+        f'<link rel="icon" type="image/png" href="{FAVICON}">',
         f"<style>{STYLE}</style>",
         "</head>",
         "<body>",
