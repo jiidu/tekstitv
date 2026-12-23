@@ -10,6 +10,8 @@ INDEX_PAGE = 100
 HEADLINES_PER_PAGE = 7
 # How many top headlines the front page shows.
 INDEX_HEADLINES = 3
+# How many of an article's topics are shown under its headline.
+TOPICS_PER_HEADLINE = 3
 
 
 @dataclass(frozen=True)

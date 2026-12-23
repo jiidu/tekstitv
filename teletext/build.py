@@ -1,6 +1,7 @@
 """Builds the whole site into a directory."""
 
 import logging
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from teletext.config import (
     NewsSection,
 )
 from teletext.render import (
+    FAVICON,
     Pages,
     Section,
     page_filename,
@@ -23,12 +25,15 @@ from teletext.render import (
 )
 from teletext.sources import SourceError, fetch_forecast, fetch_headlines
 
+STATIC_DIRECTORY = Path(__file__).parent / "static"
+
 logger = logging.getLogger(__name__)
 
 
 def build_site(output: Path, updated: datetime) -> bool:
     """Write all pages. Returns False if any source failed."""
     output.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(STATIC_DIRECTORY / FAVICON, output / FAVICON)
     top_headlines = []
     all_succeeded = True
 
