@@ -140,12 +140,12 @@ class BuildTest(unittest.TestCase):
 
     def test_failed_source_gets_a_notice_page(self):
         self.assertFalse(self.build(return_value=make_headlines(1)))
-        self.assertIn("ei saatu", (self.output / "400.html").read_text("utf-8"))
+        self.assertIn("ei saatu", (self.output / "p400.html").read_text("utf-8"))
 
     def test_site_has_title_and_favicon(self):
         self.build(return_value=make_headlines(1))
         index = (self.output / "index.html").read_text("utf-8")
-        page = (self.output / "110.html").read_text("utf-8")
+        page = (self.output / "p110.html").read_text("utf-8")
         self.assertIn("<title>TEKSTI-TV</title>", index)
         self.assertIn("<title>TEKSTI-TV 110 Pääuutiset</title>", page)
         self.assertIn('href="favicon.png"', index)
@@ -154,13 +154,13 @@ class BuildTest(unittest.TestCase):
     def test_failure_keeps_the_previous_pages(self):
         self.build(return_value=make_headlines(HEADLINES_PER_PAGE + 1))
         self.build(side_effect=SourceError("down"))
-        self.assertIn("Title 0", (self.output / "110.html").read_text("utf-8"))
-        self.assertTrue((self.output / "111.html").exists())
+        self.assertIn("Title 0", (self.output / "p110.html").read_text("utf-8"))
+        self.assertTrue((self.output / "p111.html").exists())
 
     def test_removes_leftover_pages(self):
         self.build(return_value=make_headlines(HEADLINES_PER_PAGE + 1))
         self.build(return_value=make_headlines(1))
-        self.assertFalse((self.output / "111.html").exists())
+        self.assertFalse((self.output / "p111.html").exists())
 
 
 if __name__ == "__main__":

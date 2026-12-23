@@ -37,7 +37,11 @@ STYLE = (
 
 def page_filename(number: int) -> str:
     # The front page has to be index.html for web servers to find it.
-    return "index.html" if number == INDEX_PAGE else f"{number}.html"
+    if number == INDEX_PAGE:
+        return "index.html"
+    # The prefix is needed because GitHub Pages serves its own error page
+    # instead of files named after some HTTP status codes, such as 400.html.
+    return f"p{number}.html"
 
 
 def render_index(top_headlines: list[Headline], updated: datetime) -> str:
