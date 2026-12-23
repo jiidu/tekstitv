@@ -14,8 +14,15 @@ python3 -m unittest            # runs the tests
 python3 -m http.server -d site # preview at http://localhost:8000
 ```
 
-Run the first command on a schedule to keep the site fresh. If a source fails,
-its previous pages are kept and the exit code is 1.
+If a source fails, its previous pages are kept and the exit code is 1.
+
+## Publishing
+
+`.github/workflows/publish.yml` builds the site every 30 minutes and on every
+push to `main`, and publishes it to <https://jiidu.github.io/tekstitv/>. If any
+source fails, nothing is published and the previous version stays online.
+GitHub disables the schedule after 60 days without activity in the repository;
+it can be enabled again on the Actions tab.
 
 Opera Mini fetches pages through its own servers, so the phone can only open the
 site from a public address.
