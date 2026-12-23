@@ -4,7 +4,8 @@ import json
 import urllib.request
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
 
 from teletext.config import City, FORECAST_DAYS, TIMEZONE
@@ -42,6 +43,8 @@ class SourceError(Exception):
 class Headline:
     title: str
     link: str
+    published: datetime | None = None
+    topics: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -88,7 +91,7 @@ def parse_headlines(feed: bytes) -> list[Headline]:
         link = (item.findtext("link") or "").strip()
         # Only web links are safe to put on the page.
         if title and link.startswith("https://"):
-            headlines.append(Headline(title, link))
+            headlines.append(Headline(title, link, _published(item), _topics(item)))
     if not headlines:
         raise SourceError("the feed has no headlines")
     return headlines
@@ -118,6 +121,21 @@ def describe_weather(code: int) -> str:
         if code >= first_code:
             description = text
     return description
+
+
+def _published(item: ElementTree.Element) -> datetime | None:
+    try:
+        published = parsedate_to_datetime(item.findtext("pubDate") or "")
+    except ValueError:
+        # The time is only extra information, so the headline is still usable.
+        return None
+    # A time without an offset cannot be converted to local time reliably.
+    return published if published.tzinfo else None
+
+
+def _topics(item: ElementTree.Element) -> tuple[str, ...]:
+    topics = ((category.text or "").strip() for category in item.iter("category"))
+    return tuple(topic for topic in topics if topic)
 
 
 def _city_forecast(city: City, daily: dict, index: int) -> CityForecast:

@@ -2,7 +2,7 @@ import json
 import logging
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,7 +17,8 @@ from teletext.sources import (
     parse_headlines,
 )
 
-UPDATED = datetime(2026, 1, 2, 3, 4)
+LOCAL_TIME = timezone(timedelta(hours=2))
+UPDATED = datetime(2026, 1, 2, 3, 4, tzinfo=LOCAL_TIME)
 
 
 def make_headlines(count):
@@ -45,6 +46,27 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(
             parse_headlines(feed), [Headline("Good", "https://example.com/a")]
         )
+
+    def test_reads_time_and_topics(self):
+        feed = (
+            b"<rss><item><title>A</title><link>https://example.com/a</link>"
+            b"<category>Oulu</category><category/>"
+            b"<pubDate>Fri, 02 Jan 2026 01:30:00 +0200</pubDate></item></rss>"
+        )
+        headline = parse_headlines(feed)[0]
+        self.assertEqual(
+            headline.published, datetime(2026, 1, 2, 1, 30, tzinfo=LOCAL_TIME)
+        )
+        self.assertEqual(headline.topics, ("Oulu",))
+
+    def test_accepts_an_invalid_time(self):
+        for time in (b"", b"yesterday", b"Fri, 02 Jan 2026 01:30:00"):
+            feed = (
+                b"<rss><item><title>A</title><link>https://example.com/a</link>"
+                b"<pubDate>" + time + b"</pubDate></item></rss>"
+            )
+            with self.subTest(time=time):
+                self.assertIsNone(parse_headlines(feed)[0].published)
 
     def test_rejects_broken_and_empty_feeds(self):
         for feed in (b"<rss>", b"<rss/>"):
@@ -80,6 +102,25 @@ class RenderTest(unittest.TestCase):
         page = render_news(TOP_NEWS, [headline], UPDATED)[110]
         self.assertIn("&lt;b&gt;A &amp; B&lt;/b&gt;", page)
         self.assertIn('href="https://example.com/&quot;x"', page)
+
+
+    def test_alternates_headline_colours(self):
+        page = render_news(TOP_NEWS, make_headlines(3), UPDATED)[110]
+        self.assertEqual(page.count('<p class="y"><a'), 1)
+        self.assertEqual(page.count('<p><a href="https://example.com/'), 2)
+
+    def test_shows_local_time_and_first_topics(self):
+        # 23:30 UTC on 1 January is already 2 January in local time.
+        today = datetime(2026, 1, 1, 23, 30, tzinfo=timezone.utc)
+        topics = ("A", "B", "C", "D")
+        for published, expected in (
+            (today, ">01.30, A, B, C<"),
+            (today - timedelta(days=1), ">1.1. 01.30, A, B, C<"),
+        ):
+            headline = Headline("Title", "https://example.com/", published, topics)
+            with self.subTest(published=published):
+                page = render_news(TOP_NEWS, [headline], UPDATED)[110]
+                self.assertIn(expected, page)
 
 
 class BuildTest(unittest.TestCase):

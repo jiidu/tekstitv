@@ -9,6 +9,7 @@ from teletext.config import (
     INDEX_PAGE,
     SECTIONS,
     SITE_NAME,
+    TOPICS_PER_HEADLINE,
     NewsSection,
     WeatherSection,
 )
@@ -26,7 +27,8 @@ STYLE = (
     "p{margin:6px 0}"
     "h1{background:#00f;color:#ff0;font-size:1.2em;margin:4px 0;padding:2px}"
     ".g{color:#0f0}"
-    ".y{color:#ff0}"
+    ".y,.y a{color:#ff0}"
+    ".d{color:#fff}"
 )
 
 
@@ -40,7 +42,7 @@ def render_index(top_headlines: list[Headline], updated: datetime) -> str:
         f"<p>{_page_link(section.first_page, f'{section.first_page} {section.title}')}</p>"
         for section in SECTIONS
     ]
-    news = [_headline(headline) for headline in top_headlines[:INDEX_HEADLINES]]
+    news = _headlines(top_headlines[:INDEX_HEADLINES], updated)
     if news:
         news.append(_source("Yle"))
     navigation = _page_link(SECTIONS[0].first_page, "Seuraava")
@@ -51,7 +53,7 @@ def render_news(
     section: NewsSection, headlines: list[Headline], updated: datetime
 ) -> Pages:
     bodies = [
-        [_headline(headline) for headline in headlines[start : start + HEADLINES_PER_PAGE]]
+        _headlines(headlines[start : start + HEADLINES_PER_PAGE], updated)
         + [_source("Yle")]
         for start in range(0, len(headlines), HEADLINES_PER_PAGE)
     ]
@@ -125,8 +127,29 @@ def _weather_body(forecast: DayForecast) -> list[str]:
     return lines
 
 
-def _headline(headline: Headline) -> str:
-    return f'<p><a href="{escape(headline.link)}">{escape(headline.title)}</a></p>'
+def _headlines(headlines: list[Headline], updated: datetime) -> list[str]:
+    lines = []
+    for index, headline in enumerate(headlines):
+        # Every other headline is yellow, so that neighbours stand apart.
+        opening = '<p class="y">' if index % 2 else "<p>"
+        link = f'<a href="{escape(headline.link)}">{escape(headline.title)}</a>'
+        details = _headline_details(headline, updated)
+        if details:
+            link += f'<br><span class="d">{escape(details)}</span>'
+        lines.append(f"{opening}{link}</p>")
+    return lines
+
+
+def _headline_details(headline: Headline, updated: datetime) -> str:
+    details = []
+    if headline.published:
+        published = headline.published.astimezone(updated.tzinfo)
+        time = f"{published:%H.%M}"
+        if published.date() != updated.date():
+            time = f"{published.day}.{published.month}. {time}"
+        details.append(time)
+    details.extend(headline.topics[:TOPICS_PER_HEADLINE])
+    return ", ".join(details)
 
 
 def _source(name: str, link: str | None = None) -> str:

@@ -44,6 +44,7 @@ Pages, cities and feeds are set in `teletext/config.py`.
 
 - [Yle RSS terms](https://yle.fi/aihe/a/20-10008076): show unmodified headlines
   only, link each one directly to the article on Yle's site, and do not use the
-  feed in paid services or advertising. This is why there are no summaries.
+  feed in paid services or advertising. This is why there are no summaries,
+  only the publishing time and topic keywords.
 - [Open-Meteo](https://open-meteo.com/en/terms): the free API is for
   non-commercial use and the source must be credited.
