@@ -1,0 +1,163 @@
+"""Turns data into HTML pages. Plain markup only, so that Opera Mini copes."""
+
+from datetime import datetime
+from html import escape
+
+from teletext.config import (
+    HEADLINES_PER_PAGE,
+    INDEX_HEADLINES,
+    INDEX_PAGE,
+    SECTIONS,
+    SITE_NAME,
+    NewsSection,
+    WeatherSection,
+)
+from teletext.sources import DayForecast, Headline
+
+Section = NewsSection | WeatherSection
+# Page number -> HTML document.
+Pages = dict[int, str]
+
+WEEKDAYS = ("ma", "ti", "ke", "to", "pe", "la", "su")
+
+STYLE = (
+    "body{background:#000;color:#fff;margin:4px;font-family:monospace}"
+    "a{color:#0ff}"
+    "p{margin:6px 0}"
+    "h1{background:#00f;color:#ff0;font-size:1.2em;margin:4px 0;padding:2px}"
+    ".g{color:#0f0}"
+    ".y{color:#ff0}"
+)
+
+
+def page_filename(number: int) -> str:
+    # The front page has to be index.html for web servers to find it.
+    return "index.html" if number == INDEX_PAGE else f"{number}.html"
+
+
+def render_index(top_headlines: list[Headline], updated: datetime) -> str:
+    contents = [
+        f"<p>{_page_link(section.first_page, f'{section.first_page} {section.title}')}</p>"
+        for section in SECTIONS
+    ]
+    news = [_headline(headline) for headline in top_headlines[:INDEX_HEADLINES]]
+    if news:
+        news.append(_source("Yle"))
+    navigation = _page_link(SECTIONS[0].first_page, "Seuraava")
+    return _document(INDEX_PAGE, "Etusivu", contents + news, navigation, updated)
+
+
+def render_news(
+    section: NewsSection, headlines: list[Headline], updated: datetime
+) -> Pages:
+    bodies = [
+        [_headline(headline) for headline in headlines[start : start + HEADLINES_PER_PAGE]]
+        + [_source("Yle")]
+        for start in range(0, len(headlines), HEADLINES_PER_PAGE)
+    ]
+    return _section_pages(section, bodies, updated)
+
+
+def render_weather(
+    section: WeatherSection, forecast: list[DayForecast], updated: datetime
+) -> Pages:
+    return _section_pages(section, [_weather_body(day) for day in forecast], updated)
+
+
+def render_unavailable(section: Section, updated: datetime) -> Pages:
+    return _section_pages(section, [["<p>Tietoja ei saatu haettua.</p>"]], updated)
+
+
+def _section_pages(
+    section: Section, bodies: list[list[str]], updated: datetime
+) -> Pages:
+    pages = {}
+    for index, body in enumerate(bodies):
+        number = section.first_page + index
+        title = section.title
+        if len(bodies) > 1:
+            title += f" {index + 1}/{len(bodies)}"
+        navigation = _navigation(section, number, is_last=index == len(bodies) - 1)
+        pages[number] = _document(number, title, body, navigation, updated)
+    return pages
+
+
+def _navigation(section: Section, number: int, is_last: bool) -> str:
+    """Link to the neighbouring pages.
+
+    Other sections are linked by their first page only, because it always
+    exists even if that section's page count changes.
+    """
+    position = SECTIONS.index(section)
+    if number > section.first_page:
+        previous_page = number - 1
+    elif position > 0:
+        previous_page = SECTIONS[position - 1].first_page
+    else:
+        previous_page = INDEX_PAGE
+
+    if not is_last:
+        next_page = number + 1
+    elif position + 1 < len(SECTIONS):
+        next_page = SECTIONS[position + 1].first_page
+    else:
+        next_page = INDEX_PAGE
+
+    return " | ".join(
+        (
+            _page_link(previous_page, "Edellinen"),
+            _page_link(INDEX_PAGE, "Etusivu"),
+            _page_link(next_page, "Seuraava"),
+        )
+    )
+
+
+def _weather_body(forecast: DayForecast) -> list[str]:
+    day = forecast.day
+    lines = [f'<p class="y">{WEEKDAYS[day.weekday()]} {day.day}.{day.month}.</p>']
+    for city in forecast.cities:
+        lines.append(
+            f"<p>{escape(city.city)} "
+            f'<span class="y">{city.low}...{city.high}°</span> '
+            f"{escape(city.description)}</p>"
+        )
+    lines.append(_source("Open-Meteo.com", "https://open-meteo.com/"))
+    return lines
+
+
+def _headline(headline: Headline) -> str:
+    return f'<p><a href="{escape(headline.link)}">{escape(headline.title)}</a></p>'
+
+
+def _source(name: str, link: str | None = None) -> str:
+    label = f'<a href="{escape(link)}">{escape(name)}</a>' if link else escape(name)
+    return f'<p class="g">Lähde: {label}</p>'
+
+
+def _page_link(number: int, label: str) -> str:
+    return f'<a href="{page_filename(number)}">{escape(label)}</a>'
+
+
+def _document(
+    number: int, title: str, body: list[str], navigation: str, updated: datetime
+) -> str:
+    timestamp = f"{updated.day}.{updated.month}. klo {updated:%H.%M}"
+    lines = [
+        "<!DOCTYPE html>",
+        '<html lang="fi">',
+        "<head>",
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width">',
+        f"<title>{number} {escape(title)}</title>",
+        f"<style>{STYLE}</style>",
+        "</head>",
+        "<body>",
+        f'<div class="g">{number} {SITE_NAME}</div>',
+        f"<h1>{escape(title)}</h1>",
+        *body,
+        f"<p>{navigation}</p>",
+        f'<div class="g">Päivitetty {timestamp}</div>',
+        "</body>",
+        "</html>",
+    ]
+    return "\n".join(lines) + "\n"
