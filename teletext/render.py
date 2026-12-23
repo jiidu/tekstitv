@@ -4,6 +4,7 @@ from datetime import datetime
 from html import escape
 
 from teletext.config import (
+    AUTHOR,
     HEADLINES_PER_PAGE,
     INDEX_HEADLINES,
     INDEX_PAGE,
@@ -30,6 +31,8 @@ STYLE = (
     "p{margin:6px 0}"
     "h1{background:#00f;color:#ff0;font-size:1.2em;margin:4px 0;padding:2px}"
     ".g{color:#0f0}"
+    ".r{border-top:1px solid #666;padding-top:4px}"
+    ".c{color:#0ff}"
     ".y,.y a{color:#ff0}"
     ".d{color:#fff}"
 )
@@ -46,22 +49,25 @@ def page_filename(number: int) -> str:
 
 def render_index(top_headlines: list[Headline], updated: datetime) -> str:
     contents = [
-        f"<p>{_page_link(section.first_page, f'{section.first_page} {section.title}')}</p>"
+        _page_link(section.first_page, f"{section.first_page} {section.title}")
         for section in SECTIONS
     ]
-    news = _headlines(top_headlines[:INDEX_HEADLINES], updated)
-    if news:
-        news.append(_source("Yle"))
+    news = [_headline(item, updated) for item in top_headlines[:INDEX_HEADLINES]]
+    body = _rows(contents + news)
     navigation = _page_link(SECTIONS[0].first_page, "Seuraava")
-    return _document(INDEX_PAGE, "Etusivu", contents + news, navigation, updated)
+    return _document(INDEX_PAGE, "Etusivu", body, navigation, updated)
 
 
 def render_news(
     section: NewsSection, headlines: list[Headline], updated: datetime
 ) -> Pages:
     bodies = [
-        _headlines(headlines[start : start + HEADLINES_PER_PAGE], updated)
-        + [_source("Yle")]
+        _rows(
+            [
+                _headline(headline, updated)
+                for headline in headlines[start : start + HEADLINES_PER_PAGE]
+            ]
+        )
         for start in range(0, len(headlines), HEADLINES_PER_PAGE)
     ]
     return _section_pages(section, bodies, updated)
@@ -123,28 +129,38 @@ def _navigation(section: Section, number: int, is_last: bool) -> str:
 
 def _weather_body(forecast: DayForecast) -> list[str]:
     day = forecast.day
-    lines = [f'<p class="y">{WEEKDAYS[day.weekday()]} {day.day}.{day.month}.</p>']
-    for city in forecast.cities:
-        lines.append(
-            f"<p>{escape(city.city)} "
-            f'<span class="y">{city.low}...{city.high}°</span> '
-            f"{escape(city.description)}</p>"
-        )
-    lines.append(_source("Open-Meteo.com", "https://open-meteo.com/"))
-    return lines
+    cities = [
+        f'{escape(city.city)} <span class="d">{city.low}...{city.high}° '
+        f"{escape(city.description)}</span>"
+        for city in forecast.cities
+    ]
+    return [
+        f"<p>{WEEKDAYS[day.weekday()]} {day.day}.{day.month}.</p>",
+        *_rows(cities),
+        _source("Open-Meteo.com", "https://open-meteo.com/"),
+    ]
 
 
-def _headlines(headlines: list[Headline], updated: datetime) -> list[str]:
-    lines = []
-    for index, headline in enumerate(headlines):
-        # Every other headline is yellow, so that neighbours stand apart.
-        opening = '<p class="y">' if index % 2 else "<p>"
-        link = f'<a href="{escape(headline.link)}">{escape(headline.title)}</a>'
-        details = _headline_details(headline, updated)
-        if details:
-            link += f'<br><span class="d">{escape(details)}</span>'
-        lines.append(f"{opening}{link}</p>")
-    return lines
+def _rows(contents: list[str]) -> list[str]:
+    """Wrap each item in a row whose colour differs from its neighbours."""
+    colours = ("c", "y")
+    return [
+        f'<p class="r {colours[index % len(colours)]}">{content}</p>'
+        for index, content in enumerate(contents)
+    ]
+
+
+def _headline(headline: Headline, updated: datetime) -> str:
+    source = headline.source
+    target = ' target="_blank"' if source.opens_new_window else ""
+    link = f'<a href="{escape(headline.link)}"{target}>{escape(headline.title)}</a>'
+    details = f'<span class="g">{escape(source.name)}</span>'
+    if extra := _headline_details(headline, updated):
+        details += f" {escape(extra)}"
+    lines = [link, f'<span class="d">{details}</span>']
+    if source.shows_summary and headline.summary:
+        lines.append(f'<span class="d">{escape(headline.summary)}</span>')
+    return "<br>".join(lines)
 
 
 def _headline_details(headline: Headline, updated: datetime) -> str:
@@ -155,7 +171,8 @@ def _headline_details(headline: Headline, updated: datetime) -> str:
         if published.date() != updated.date():
             time = f"{published.day}.{published.month}. {time}"
         details.append(time)
-    details.extend(headline.topics[:TOPICS_PER_HEADLINE])
+    if headline.source.shows_topics:
+        details.extend(headline.topics[:TOPICS_PER_HEADLINE])
     return ", ".join(details)
 
 
@@ -191,6 +208,7 @@ def _document(
         *body,
         f"<p>{navigation}</p>",
         f'<div class="g">Päivitetty {timestamp}</div>',
+        f"<div>Tekijä: {escape(AUTHOR)}</div>",
         "</body>",
         "</html>",
     ]

@@ -1,14 +1,25 @@
 """Fetches and parses the external data. Raises SourceError on any failure."""
 
 import json
+import logging
 import urllib.request
 import xml.etree.ElementTree as ElementTree
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
 
-from teletext.config import City, FORECAST_DAYS, TIMEZONE
+from teletext.config import (
+    FORECAST_DAYS,
+    HEADLINES_PER_FEED,
+    TIMEZONE,
+    City,
+    Feed,
+    Source,
+)
+
+logger = logging.getLogger(__name__)
 
 USER_AGENT = "teletext-prototype/0.1"
 TIMEOUT_SECONDS = 20
@@ -41,8 +52,10 @@ class SourceError(Exception):
 
 @dataclass(frozen=True)
 class Headline:
+    source: Source
     title: str
     link: str
+    summary: str = ""
     published: datetime | None = None
     topics: tuple[str, ...] = ()
 
@@ -61,8 +74,21 @@ class DayForecast:
     cities: tuple[CityForecast, ...]
 
 
-def fetch_headlines(feed_url: str) -> list[Headline]:
-    return parse_headlines(_download(feed_url))
+def fetch_headlines(feeds: tuple[Feed, ...]) -> list[Headline]:
+    """Combine the feeds, newest first. Fails only if every feed fails."""
+    # Keyed by link, because the same article can be in several feeds.
+    headlines = {}
+    for feed in feeds:
+        try:
+            newest = _newest_first(parse_headlines(_download(feed.url), feed.source))
+        except SourceError as error:
+            logger.warning("%s left out: %s", feed.source.name, error)
+            continue
+        for headline in newest[:HEADLINES_PER_FEED]:
+            headlines.setdefault(headline.link, headline)
+    if not headlines:
+        raise SourceError("none of the feeds worked")
+    return _newest_first(headlines.values())
 
 
 def fetch_forecast(cities: tuple[City, ...]) -> list[DayForecast]:
@@ -79,7 +105,7 @@ def fetch_forecast(cities: tuple[City, ...]) -> list[DayForecast]:
     return parse_forecast(_download(f"{FORECAST_URL}?{query}"), cities)
 
 
-def parse_headlines(feed: bytes) -> list[Headline]:
+def parse_headlines(feed: bytes, source: Source) -> list[Headline]:
     try:
         root = ElementTree.fromstring(feed)
     except ElementTree.ParseError as error:
@@ -91,7 +117,16 @@ def parse_headlines(feed: bytes) -> list[Headline]:
         link = (item.findtext("link") or "").strip()
         # Only web links are safe to put on the page.
         if title and link.startswith("https://"):
-            headlines.append(Headline(title, link, _published(item), _topics(item)))
+            headlines.append(
+                Headline(
+                    source=source,
+                    title=title,
+                    link=link,
+                    summary=(item.findtext("description") or "").strip(),
+                    published=_published(item),
+                    topics=_topics(item),
+                )
+            )
     if not headlines:
         raise SourceError("the feed has no headlines")
     return headlines
@@ -121,6 +156,16 @@ def describe_weather(code: int) -> str:
         if code >= first_code:
             description = text
     return description
+
+
+def _newest_first(headlines: Iterable[Headline]) -> list[Headline]:
+    # Headlines without a time go last.
+    oldest = datetime.min.replace(tzinfo=timezone.utc)
+    return sorted(
+        headlines,
+        key=lambda headline: headline.published or oldest,
+        reverse=True,
+    )
 
 
 def _published(item: ElementTree.Element) -> datetime | None:

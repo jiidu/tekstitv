@@ -14,13 +14,14 @@ python3 -m unittest            # runs the tests
 python3 -m http.server -d site # preview at http://localhost:8000
 ```
 
-If a source fails, its previous pages are kept and the exit code is 1.
+If one news feed fails, it is left out. If all feeds of a section fail, or the
+forecast does, the previous pages are kept and the exit code is 1.
 
 ## Publishing
 
 `.github/workflows/publish.yml` builds the site every 30 minutes and on every
-push to `main`, and publishes it to <https://jiidu.github.io/tekstitv/>. If any
-source fails, nothing is published and the previous version stays online.
+push to `main`, and publishes it to <https://jiidu.github.io/tekstitv/>. If a
+whole section fails, nothing is published and the previous version stays online.
 GitHub disables the schedule after 60 days without activity in the repository;
 it can be enabled again on the Actions tab.
 
@@ -29,14 +30,14 @@ site from a public address.
 
 ## Pages
 
-| Page | Content       | Source     |
-| ---- | ------------- | ---------- |
-| 100  | Front page    | Yle        |
-| 110  | Top news      | Yle        |
-| 120  | Domestic news | Yle        |
-| 130  | World news    | Yle        |
-| 200  | Sports        | Yle        |
-| 400  | Weather       | Open-Meteo |
+| Page | Content       | Sources                          |
+| ---- | ------------- | -------------------------------- |
+| 100  | Front page    | Yle, HS                          |
+| 110  | Top news      | Yle, HS                          |
+| 120  | Domestic news | Yle, HS, Ilta-Sanomat, Iltalehti |
+| 130  | World news    | Yle, HS, Ilta-Sanomat, Iltalehti |
+| 200  | Sports        | Yle, HS, Ilta-Sanomat, Iltalehti |
+| 400  | Weather       | Open-Meteo                       |
 
 Pages, cities and feeds are set in `teletext/config.py`.
 
@@ -46,5 +47,17 @@ Pages, cities and feeds are set in `teletext/config.py`.
   only, link each one directly to the article on Yle's site, and do not use the
   feed in paid services or advertising. This is why there are no summaries,
   only the publishing time and topic keywords.
+- [HS](https://www.hs.fi/rss/) and [Iltalehti](https://www.iltalehti.fi/rss):
+  headlines may not be used in commercial services, and other use of the
+  material needs permission. Only headlines are shown.
+- [Ilta-Sanomat](https://www.is.fi/rss/): the feeds may be used on other sites
+  if the source is named and links open in a new window. Summaries are shown.
 - [Open-Meteo](https://open-meteo.com/en/terms): the free API is for
   non-commercial use and the source must be credited.
+
+## License
+
+The code is available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE): it may be used, changed and
+shared for noncommercial purposes only. The license does not cover the
+headlines, summaries and forecasts, which belong to their sources.

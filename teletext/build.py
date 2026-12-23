@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 
 def build_site(output: Path, updated: datetime) -> bool:
-    """Write all pages. Returns False if any source failed."""
+    """Write all pages. Returns False if a whole section failed."""
     output.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(STATIC_DIRECTORY / FAVICON, output / FAVICON)
     top_headlines = []
@@ -40,7 +40,7 @@ def build_site(output: Path, updated: datetime) -> bool:
     for section in SECTIONS:
         try:
             if isinstance(section, NewsSection):
-                headlines = fetch_headlines(section.feed_url)
+                headlines = fetch_headlines(section.feeds)
                 if section == TOP_NEWS:
                     top_headlines = headlines
                 pages = render_news(section, headlines, updated)
