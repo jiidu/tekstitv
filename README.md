@@ -48,3 +48,8 @@ Pages, cities and feeds are set in `teletext/config.py`.
   only the publishing time and topic keywords.
 - [Open-Meteo](https://open-meteo.com/en/terms): the free API is for
   non-commercial use and the source must be credited.
+
+## License
+
+The code is available under the [MIT License](LICENSE). It does not cover the
+headlines, summaries and forecasts, which belong to their sources.

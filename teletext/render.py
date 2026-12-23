@@ -4,6 +4,7 @@ from datetime import datetime
 from html import escape
 
 from teletext.config import (
+    AUTHOR,
     HEADLINES_PER_PAGE,
     INDEX_HEADLINES,
     INDEX_PAGE,
@@ -191,6 +192,7 @@ def _document(
         *body,
         f"<p>{navigation}</p>",
         f'<div class="g">Päivitetty {timestamp}</div>',
+        f"<div>Tekijä: {escape(AUTHOR)}</div>",
         "</body>",
         "</html>",
     ]

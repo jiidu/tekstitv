@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 SITE_NAME = "TEKSTI-TV"
+AUTHOR = "JP Hakoluoto"
 TIMEZONE = "Europe/Helsinki"
 INDEX_PAGE = 100
 

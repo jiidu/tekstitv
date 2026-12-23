@@ -104,6 +104,10 @@ class RenderTest(unittest.TestCase):
         self.assertIn('href="https://example.com/&quot;x"', page)
 
 
+    def test_shows_the_author(self):
+        page = render_news(TOP_NEWS, make_headlines(1), UPDATED)[110]
+        self.assertIn("Tekijä: JP Hakoluoto", page)
+
     def test_alternates_headline_colours(self):
         page = render_news(TOP_NEWS, make_headlines(3), UPDATED)[110]
         self.assertEqual(page.count('<p class="y"><a'), 1)
