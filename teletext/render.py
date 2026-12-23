@@ -54,8 +54,6 @@ def render_index(top_headlines: list[Headline], updated: datetime) -> str:
     ]
     news = [_headline(item, updated) for item in top_headlines[:INDEX_HEADLINES]]
     body = _rows(contents + news)
-    if news:
-        body.append(_source("Yle"))
     navigation = _page_link(SECTIONS[0].first_page, "Seuraava")
     return _document(INDEX_PAGE, "Etusivu", body, navigation, updated)
 
@@ -70,7 +68,6 @@ def render_news(
                 for headline in headlines[start : start + HEADLINES_PER_PAGE]
             ]
         )
-        + [_source("Yle")]
         for start in range(0, len(headlines), HEADLINES_PER_PAGE)
     ]
     return _section_pages(section, bodies, updated)
@@ -154,11 +151,16 @@ def _rows(contents: list[str]) -> list[str]:
 
 
 def _headline(headline: Headline, updated: datetime) -> str:
-    html = f'<a href="{escape(headline.link)}">{escape(headline.title)}</a>'
-    details = _headline_details(headline, updated)
-    if details:
-        html += f'<br><span class="d">{escape(details)}</span>'
-    return html
+    source = headline.source
+    target = ' target="_blank"' if source.opens_new_window else ""
+    link = f'<a href="{escape(headline.link)}"{target}>{escape(headline.title)}</a>'
+    details = f'<span class="g">{escape(source.name)}</span>'
+    if extra := _headline_details(headline, updated):
+        details += f" {escape(extra)}"
+    lines = [link, f'<span class="d">{details}</span>']
+    if source.shows_summary and headline.summary:
+        lines.append(f'<span class="d">{escape(headline.summary)}</span>')
+    return "<br>".join(lines)
 
 
 def _headline_details(headline: Headline, updated: datetime) -> str:
@@ -169,7 +171,8 @@ def _headline_details(headline: Headline, updated: datetime) -> str:
         if published.date() != updated.date():
             time = f"{published.day}.{published.month}. {time}"
         details.append(time)
-    details.extend(headline.topics[:TOPICS_PER_HEADLINE])
+    if headline.source.shows_topics:
+        details.extend(headline.topics[:TOPICS_PER_HEADLINE])
     return ", ".join(details)
 
 

@@ -8,22 +8,31 @@ from pathlib import Path
 from unittest.mock import patch
 
 from teletext.build import build_site
-from teletext.config import CITIES, HEADLINES_PER_PAGE, TOP_NEWS
+from teletext.config import (
+    CITIES,
+    HEADLINES_PER_FEED,
+    HEADLINES_PER_PAGE,
+    TOP_NEWS,
+    Feed,
+    Source,
+)
 from teletext.render import render_index, render_news
 from teletext.sources import (
     Headline,
     SourceError,
     describe_weather,
+    fetch_headlines,
     parse_forecast,
     parse_headlines,
 )
 
+SOURCE = Source("Paper", shows_topics=True)
 LOCAL_TIME = timezone(timedelta(hours=2))
 UPDATED = datetime(2026, 1, 2, 3, 4, tzinfo=LOCAL_TIME)
 
 
 def make_headlines(count):
-    return [Headline(f"Title {i}", f"https://example.com/{i}") for i in range(count)]
+    return [Headline(SOURCE, f"Title {i}", f"https://example.com/{i}") for i in range(count)]
 
 
 def make_forecast_response(city_count):
@@ -45,7 +54,7 @@ class SourcesTest(unittest.TestCase):
             b"</channel></rss>"
         )
         self.assertEqual(
-            parse_headlines(feed), [Headline("Good", "https://example.com/a")]
+            parse_headlines(feed, SOURCE), [Headline(SOURCE, "Good", "https://example.com/a")]
         )
 
     def test_reads_time_and_topics(self):
@@ -54,7 +63,7 @@ class SourcesTest(unittest.TestCase):
             b"<category>Oulu</category><category/>"
             b"<pubDate>Fri, 02 Jan 2026 01:30:00 +0200</pubDate></item></rss>"
         )
-        headline = parse_headlines(feed)[0]
+        headline = parse_headlines(feed, SOURCE)[0]
         self.assertEqual(
             headline.published, datetime(2026, 1, 2, 1, 30, tzinfo=LOCAL_TIME)
         )
@@ -67,12 +76,12 @@ class SourcesTest(unittest.TestCase):
                 b"<pubDate>" + time + b"</pubDate></item></rss>"
             )
             with self.subTest(time=time):
-                self.assertIsNone(parse_headlines(feed)[0].published)
+                self.assertIsNone(parse_headlines(feed, SOURCE)[0].published)
 
     def test_rejects_broken_and_empty_feeds(self):
         for feed in (b"<rss>", b"<rss/>"):
             with self.subTest(feed=feed), self.assertRaises(SourceError):
-                parse_headlines(feed)
+                parse_headlines(feed, SOURCE)
 
     def test_parses_forecast(self):
         forecast = parse_forecast(make_forecast_response(len(CITIES)), CITIES)
@@ -93,17 +102,67 @@ class SourcesTest(unittest.TestCase):
                 self.assertEqual(describe_weather(code), text)
 
 
+def make_feed(name, hours):
+    items = "".join(
+        f"<item><title>{name} {hour}</title>"
+        f"<link>https://example.com/{name}/{hour}</link>"
+        f"<pubDate>Fri, 02 Jan 2026 {hour:02}:00:00 +0200</pubDate></item>"
+        for hour in hours
+    )
+    return f"<rss>{items}</rss>".encode()
+
+
+class FetchHeadlinesTest(unittest.TestCase):
+    FEEDS = (Feed(SOURCE, "a"), Feed(SOURCE, "b"))
+
+    def fetch(self, *responses):
+        with patch("teletext.sources._download", side_effect=responses):
+            return [headline.title for headline in fetch_headlines(self.FEEDS)]
+
+    def test_combines_feeds_newest_first(self):
+        titles = self.fetch(make_feed("a", (1, 3)), make_feed("b", (2,)))
+        self.assertEqual(titles, ["a 3", "b 2", "a 1"])
+
+    def test_limits_each_feed_and_drops_duplicates(self):
+        feed = make_feed("a", range(HEADLINES_PER_FEED + 3))
+        titles = self.fetch(feed, feed)
+        self.assertEqual(len(titles), HEADLINES_PER_FEED)
+        self.assertEqual(titles[0], f"a {HEADLINES_PER_FEED + 2}")
+
+    def test_one_failed_feed_is_left_out(self):
+        with self.assertLogs("teletext.sources", "WARNING"):
+            titles = self.fetch(SourceError("down"), make_feed("b", (2,)))
+        self.assertEqual(titles, ["b 2"])
+
+    def test_fails_when_every_feed_fails(self):
+        with (
+            self.assertLogs("teletext.sources", "WARNING"),
+            self.assertRaises(SourceError),
+        ):
+            self.fetch(SourceError("down"), SourceError("down"))
+
+
 class RenderTest(unittest.TestCase):
     def test_splits_headlines_into_pages(self):
         pages = render_news(TOP_NEWS, make_headlines(HEADLINES_PER_PAGE + 1), UPDATED)
         self.assertEqual(list(pages), [110, 111])
 
     def test_escapes_headlines(self):
-        headline = Headline("<b>A & B</b>", 'https://example.com/"x')
+        headline = Headline(SOURCE, "<b>A & B</b>", 'https://example.com/"x')
         page = render_news(TOP_NEWS, [headline], UPDATED)[110]
         self.assertIn("&lt;b&gt;A &amp; B&lt;/b&gt;", page)
         self.assertIn('href="https://example.com/&quot;x"', page)
 
+
+    def test_summary_and_new_window_depend_on_the_source(self):
+        for allowed in (True, False):
+            source = Source("Paper", shows_summary=allowed, opens_new_window=allowed)
+            headline = Headline(source, "Title", "https://example.com/", "Summary")
+            with self.subTest(allowed=allowed):
+                page = render_news(TOP_NEWS, [headline], UPDATED)[110]
+                self.assertEqual("Summary" in page, allowed)
+                self.assertEqual('target="_blank"' in page, allowed)
+                self.assertIn("Paper", page)
 
     def test_shows_the_author(self):
         page = render_news(TOP_NEWS, make_headlines(1), UPDATED)[110]
@@ -124,10 +183,10 @@ class RenderTest(unittest.TestCase):
         today = datetime(2026, 1, 1, 23, 30, tzinfo=timezone.utc)
         topics = ("A", "B", "C", "D")
         for published, expected in (
-            (today, ">01.30, A, B, C<"),
-            (today - timedelta(days=1), ">1.1. 01.30, A, B, C<"),
+            (today, "</span> 01.30, A, B, C<"),
+            (today - timedelta(days=1), "</span> 1.1. 01.30, A, B, C<"),
         ):
-            headline = Headline("Title", "https://example.com/", published, topics)
+            headline = Headline(SOURCE, "Title", "https://example.com/", "", published, topics)
             with self.subTest(published=published):
                 page = render_news(TOP_NEWS, [headline], UPDATED)[110]
                 self.assertIn(expected, page)

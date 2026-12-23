@@ -24,7 +24,7 @@ jobs:
           python-version: "3.13"
       - name: Run tests
         run: python3 -m unittest
-      # Fails if any source is down. The site is then not published, so the
+      # Fails if a whole section is down. The site is then not published, so the
       # previous version stays online.
       - name: Build site
         run: python3 -m teletext site
