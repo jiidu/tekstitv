@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -8,7 +9,7 @@ from unittest.mock import patch
 
 from teletext.build import build_site
 from teletext.config import CITIES, HEADLINES_PER_PAGE, TOP_NEWS
-from teletext.render import render_news
+from teletext.render import render_index, render_news
 from teletext.sources import (
     Headline,
     SourceError,
@@ -110,8 +111,13 @@ class RenderTest(unittest.TestCase):
 
     def test_alternates_headline_colours(self):
         page = render_news(TOP_NEWS, make_headlines(3), UPDATED)[110]
-        self.assertEqual(page.count('<p class="y"><a'), 1)
-        self.assertEqual(page.count('<p><a href="https://example.com/'), 2)
+        self.assertEqual(page.count('<p class="r c"><a'), 2)
+        self.assertEqual(page.count('<p class="r y"><a'), 1)
+
+    def test_front_page_colours_alternate_from_contents_to_news(self):
+        page = render_index(make_headlines(3), UPDATED)
+        colours = re.findall(r'<p class="r (.)">', page)
+        self.assertEqual("".join(colours), "cycycycy")
 
     def test_shows_local_time_and_first_topics(self):
         # 23:30 UTC on 1 January is already 2 January in local time.
