@@ -1,3 +1,4 @@
+import io
 import json
 import logging
 import re
@@ -6,6 +7,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 from teletext.build import build_site
 from teletext.config import (
@@ -18,9 +20,11 @@ from teletext.config import (
 )
 from teletext.render import render_index, render_news
 from teletext.sources import (
+    RETRY_DELAYS_SECONDS,
     Headline,
     SourceError,
     describe_weather,
+    fetch_forecast,
     fetch_headlines,
     parse_forecast,
     parse_headlines,
@@ -140,6 +144,49 @@ class FetchHeadlinesTest(unittest.TestCase):
             self.assertRaises(SourceError),
         ):
             self.fetch(SourceError("down"), SourceError("down"))
+
+
+class FetchForecastTest(unittest.TestCase):
+    def setUp(self):
+        self.sleep = self.start_patch("teletext.sources.time.sleep")
+        self.urlopen = self.start_patch("teletext.sources.urllib.request.urlopen")
+
+    def start_patch(self, target):
+        patcher = patch(target)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def http_error(self, status):
+        error = HTTPError("https://example.com/", status, "error", {}, None)
+        self.addCleanup(error.close)
+        return error
+
+    def waits(self):
+        return tuple(call.args[0] for call in self.sleep.call_args_list)
+
+    def test_tries_again_after_a_temporary_error(self):
+        response = io.BytesIO(make_forecast_response(len(CITIES)))
+        self.urlopen.side_effect = [self.http_error(429), URLError("down"), response]
+        with self.assertLogs("teletext.sources", "WARNING"):
+            forecast = fetch_forecast(CITIES)
+        self.assertEqual(len(forecast), 1)
+        self.assertEqual(self.waits(), RETRY_DELAYS_SECONDS)
+
+    def test_gives_up_after_the_last_try(self):
+        self.urlopen.side_effect = self.http_error(503)
+        with (
+            self.assertLogs("teletext.sources", "WARNING"),
+            self.assertRaises(SourceError),
+        ):
+            fetch_forecast(CITIES)
+        self.assertEqual(self.urlopen.call_count, len(RETRY_DELAYS_SECONDS) + 1)
+
+    def test_does_not_repeat_a_rejected_request(self):
+        self.urlopen.side_effect = self.http_error(400)
+        with self.assertRaises(SourceError):
+            fetch_forecast(CITIES)
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual(self.waits(), ())
 
 
 class RenderTest(unittest.TestCase):
