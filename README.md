@@ -1,5 +1,7 @@
 # Teletext site for feature phones
 
+Made by JP Hakoluoto. More by me: [Jiidu Games](https://jiidu.github.io/games/).
+
 Builds a very light teletext-style static site from public sources. It is meant
 for small phones such as the Nokia 225 and its Opera Mini browser: no
 JavaScript, images (apart from a tiny favicon) or web fonts. The pages are in Finnish.
