@@ -61,5 +61,12 @@ Pages, cities and feeds are set in `teletext/config.py`.
 
 The code is available under the
 [PolyForm Noncommercial License 1.0.0](LICENSE): it may be used, changed and
-shared for noncommercial purposes only. The license does not cover the
-headlines, summaries and forecasts, which belong to their sources.
+shared for noncommercial purposes only.
+
+This license was chosen because the site is built on sources that restrict
+commercial use: Yle, HS and Iltalehti do not allow their headlines in commercial
+or paid services without permission, and the free Open-Meteo API is for
+noncommercial use. The author also wants the project to stay noncommercial.
+
+The license covers only the code. The headlines, summaries and forecasts belong
+to their sources, and [their terms](#source-terms) apply to them.
