@@ -198,6 +198,7 @@ def _document(
         "<head>",
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width">',
+        f'<meta name="author" content="{escape(AUTHOR)}">',
         f"<title>{escape(window_title)}</title>",
         f'<link rel="icon" type="image/png" href="{FAVICON}">',
         f"<style>{STYLE}</style>",
