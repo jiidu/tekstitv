@@ -2,12 +2,15 @@
 
 import json
 import logging
+import time
 import urllib.request
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from email.utils import parsedate_to_datetime
+from http import HTTPStatus
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 
 from teletext.config import (
@@ -25,6 +28,9 @@ USER_AGENT = "teletext-prototype/0.1"
 TIMEOUT_SECONDS = 20
 # The real responses are tens of kilobytes; anything far larger is a fault.
 MAX_RESPONSE_BYTES = 2_000_000
+# Waits before each new try. Open-Meteo counts requests per minute, so the last
+# wait is a full minute. The total must stay well under the publish job's timeout.
+RETRY_DELAYS_SECONDS = (15, 60)
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
@@ -48,6 +54,10 @@ WEATHER_DESCRIPTIONS = (
 
 class SourceError(Exception):
     """The source could not be reached or its data was not understood."""
+
+
+class TemporarySourceError(SourceError):
+    """The same request may work later."""
 
 
 @dataclass(frozen=True)
@@ -102,7 +112,7 @@ def fetch_forecast(cities: tuple[City, ...]) -> list[DayForecast]:
         },
         safe=",/",
     )
-    return parse_forecast(_download(f"{FORECAST_URL}?{query}"), cities)
+    return parse_forecast(_download_with_retries(f"{FORECAST_URL}?{query}"), cities)
 
 
 def parse_headlines(feed: bytes, source: Source) -> list[Headline]:
@@ -192,13 +202,33 @@ def _city_forecast(city: City, daily: dict, index: int) -> CityForecast:
     )
 
 
+def _download_with_retries(url: str) -> bytes:
+    for delay in RETRY_DELAYS_SECONDS:
+        try:
+            return _download(url)
+        except TemporarySourceError as error:
+            logger.warning("trying again in %d s: %s", delay, error)
+            time.sleep(delay)
+    return _download(url)
+
+
 def _download(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read(MAX_RESPONSE_BYTES + 1)
+    except HTTPError as error:
+        error_type = TemporarySourceError if _is_temporary(error.code) else SourceError
+        raise error_type(f"{url}: {error}") from error
     except OSError as error:
-        raise SourceError(f"{url}: {error}") from error
+        raise TemporarySourceError(f"{url}: {error}") from error
     if len(body) > MAX_RESPONSE_BYTES:
         raise SourceError(f"{url}: response is too large")
     return body
+
+
+def _is_temporary(status: int) -> bool:
+    return (
+        status == HTTPStatus.TOO_MANY_REQUESTS
+        or status >= HTTPStatus.INTERNAL_SERVER_ERROR
+    )

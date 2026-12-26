@@ -16,6 +16,7 @@ python3 -m unittest            # runs the tests
 python3 -m http.server -d site # preview at http://localhost:8000
 ```
 
+The forecast is tried up to three times if the weather service is busy or down.
 If one news feed fails, it is left out. If all feeds of a section fail, or the
 forecast does, the previous pages are kept and the exit code is 1.
 
