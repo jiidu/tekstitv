@@ -6,7 +6,7 @@ Builds a very light teletext-style static site from public sources. It is meant
 for small phones such as the Nokia 225 and its Opera Mini browser: no
 JavaScript, images (apart from a tiny favicon) or web fonts. The pages are in Finnish.
 
-![The front page with links to the news, sports and weather pages](docs/screenshot.webp)
+![The front page, a news page with example headlines, and the weather page](docs/screenshot.webp)
 
 ## Usage
 
