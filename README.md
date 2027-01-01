@@ -1,7 +1,5 @@
 # Teletext site for feature phones
 
-Made by JP Hakoluoto.
-
 Builds a very light teletext-style static site from public sources. It is meant
 for small phones such as the Nokia 225 and its Opera Mini browser: no
 JavaScript, images (apart from a tiny favicon) or web fonts. The pages are in Finnish.
@@ -72,3 +70,5 @@ The MIT License covers only the code, not the news or their sources. The
 headlines, summaries and forecasts belong to their sources, and
 [their terms](#source-terms) apply to them. Some of those terms restrict
 commercial use, so check them before you publish a site built with this code.
+
+Made by JP Hakoluoto.
