@@ -6,6 +6,12 @@ JavaScript, images (apart from a tiny favicon) or web fonts. The pages are in Fi
 
 ![The front page with links to the sections and example headlines](docs/screenshot.webp)
 
+## Why
+
+JP Hakoluoto likes to use a Nokia 225 when in need of a break from smartphones,
+but the phone had no proper support for Finnish news. That is where the idea
+for this site came from.
+
 ## Usage
 
 Requires Python 3.11 or later and no other packages.
