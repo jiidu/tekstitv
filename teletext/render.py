@@ -5,6 +5,7 @@ from html import escape
 
 from teletext.config import (
     AUTHOR,
+    DESCRIPTION,
     HEADLINES_PER_PAGE,
     INDEX_HEADLINES,
     INDEX_PAGE,
@@ -190,7 +191,10 @@ def _document(
 ) -> str:
     timestamp = f"{updated.day}.{updated.month}. klo {updated:%H.%M}"
     window_title = SITE_NAME
-    if number != INDEX_PAGE:
+    description = []
+    if number == INDEX_PAGE:
+        description = [f'<meta name="description" content="{escape(DESCRIPTION)}">']
+    else:
         window_title += f" {number} {title}"
     lines = [
         "<!DOCTYPE html>",
@@ -199,6 +203,7 @@ def _document(
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width">',
         f'<meta name="author" content="{escape(AUTHOR)}">',
+        *description,
         f"<title>{escape(window_title)}</title>",
         f'<link rel="icon" type="image/png" href="{FAVICON}">',
         f"<style>{STYLE}</style>",
@@ -209,7 +214,6 @@ def _document(
         *body,
         f"<p>{navigation}</p>",
         f'<div class="g">Päivitetty {timestamp}</div>',
-        f"<div>Tekijä: {escape(AUTHOR)}</div>",
         "</body>",
         "</html>",
     ]

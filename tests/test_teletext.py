@@ -14,6 +14,7 @@ from teletext.config import (
     CITIES,
     HEADLINES_PER_FEED,
     HEADLINES_PER_PAGE,
+    INDEX_HEADLINES,
     TOP_NEWS,
     Feed,
     Source,
@@ -211,9 +212,20 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual('target="_blank"' in page, allowed)
                 self.assertIn("Paper", page)
 
-    def test_shows_the_author(self):
+    def test_names_the_author_only_in_the_metadata(self):
         page = render_news(TOP_NEWS, make_headlines(1), UPDATED)[110]
-        self.assertIn("Tekijä: JP Hakoluoto", page)
+        self.assertIn('<meta name="author" content="JP Hakoluoto">', page)
+        self.assertEqual(page.count("JP Hakoluoto"), 1)
+
+    def test_only_the_front_page_has_a_description(self):
+        index = render_index(make_headlines(1), UPDATED)
+        page = render_news(TOP_NEWS, make_headlines(1), UPDATED)[110]
+        self.assertIn('<meta name="description"', index)
+        self.assertNotIn('<meta name="description"', page)
+
+    def test_front_page_shows_the_top_headlines(self):
+        page = render_index(make_headlines(INDEX_HEADLINES + 1), UPDATED)
+        self.assertEqual(page.count('<span class="g">'), INDEX_HEADLINES)
 
     def test_alternates_headline_colours(self):
         page = render_news(TOP_NEWS, make_headlines(3), UPDATED)[110]

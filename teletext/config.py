@@ -4,13 +4,18 @@ from dataclasses import dataclass
 
 SITE_NAME = "TEKSTI-TV"
 AUTHOR = "JP Hakoluoto"
+# Shown by search engines under the link to the front page.
+DESCRIPTION = (
+    "Kevyt teksti-TV-tyylinen uutissivu: pääuutiset, kotimaa, ulkomaat, urheilu ja "
+    "sää. Toimii myös peruspuhelimissa."
+)
 TIMEZONE = "Europe/Helsinki"
 INDEX_PAGE = 100
 
 # Keeps a page to a few screenfuls on a 320 pixel high display.
 HEADLINES_PER_PAGE = 7
 # How many top headlines the front page shows.
-INDEX_HEADLINES = 3
+INDEX_HEADLINES = 10
 # The newest headlines taken from each feed, so that no source fills a section.
 HEADLINES_PER_FEED = 7
 # How many of an article's topics are shown under its headline.
